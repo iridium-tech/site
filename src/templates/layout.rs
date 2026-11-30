@@ -8,17 +8,22 @@ use super::{components::footer, theme_toggle};
 const PAGE_SWAP: &str = "outerHTML show:none scroll:top scrollTarget:window";
 const NAV_LINK: &str = "inline-flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-3";
 
-pub fn page(title: Option<&str>, description: &str, content: Markup) -> Html<String> {
+pub struct PageMetadata<'a> {
+    pub page_title: Option<&'a str>,
+    pub description: &'a str,
+}
+
+pub fn page(metadata: PageMetadata<'_>, content: Markup) -> Html<String> {
     let document = html! {
         (DOCTYPE)
         html lang="en" {
             head {
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
-                meta name="description" content=(description);
+                meta name="description" content=(metadata.description);
                 script { (PreEscaped("(function(){var theme=localStorage.getItem('theme')||'system';var dark=theme==='dark'||(theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);document.documentElement.style.colorScheme=dark?'dark':'light';document.documentElement.dataset.theme=theme})()")) }
                 title {
-                    @if let Some(title) = title {
+                    @if let Some(title) = metadata.page_title {
                         (title) " | "
                     }
                     "Iridium"

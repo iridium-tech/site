@@ -1,4 +1,7 @@
-use crate::{articles::Article, templates};
+use crate::{
+    articles::Article,
+    templates::{self, PageMetadata},
+};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -13,24 +16,30 @@ pub struct AppState {
 
 pub async fn home() -> Html<String> {
     templates::page(
-        None,
-        "A server-rendered proof of concept.",
+        PageMetadata {
+            page_title: None,
+            description: "A server-rendered proof of concept.",
+        },
         templates::home(),
     )
 }
 
 pub async fn work() -> Html<String> {
     templates::page(
-        Some("Work"),
-        "Selected products, developer tools, and automation by and-rs.",
+        PageMetadata {
+            page_title: Some("Work"),
+            description: "Selected products, developer tools, and automation by and-rs.",
+        },
         templates::work(),
     )
 }
 
 pub async fn articles(State(state): State<Arc<AppState>>) -> Html<String> {
     templates::page(
-        Some("Articles"),
-        "Markdown rendered by Rust.",
+        PageMetadata {
+            page_title: Some("Articles"),
+            description: "Markdown rendered by Rust.",
+        },
         templates::articles(&state.article),
     )
 }
@@ -44,8 +53,10 @@ pub async fn article_page(
     }
 
     templates::page(
-        Some(&state.article.title),
-        &state.article.description,
+        PageMetadata {
+            page_title: Some(&state.article.title),
+            description: &state.article.description,
+        },
         templates::article(&state.article),
     )
     .into_response()
@@ -55,8 +66,10 @@ pub async fn not_found() -> Response {
     (
         StatusCode::NOT_FOUND,
         templates::page(
-            Some("Not found"),
-            "The requested page does not exist.",
+            PageMetadata {
+                page_title: Some("Not found"),
+                description: "The requested page does not exist.",
+            },
             templates::not_found(),
         ),
     )

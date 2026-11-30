@@ -26,6 +26,8 @@
               biome
               prek
               git
+              curl
+              nodejs_22
             ];
             shellHook = ''
               export PREK_COLOR=never

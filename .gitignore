@@ -1,5 +1,8 @@
 /target
 /src/static/css/site.css
+/node_modules
+/playwright-report
+/test-results
 .direnv/
 .env
 result
