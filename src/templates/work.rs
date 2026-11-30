@@ -40,7 +40,7 @@ const PROJECTS: &[Project] = &[
 
 pub fn work() -> Markup {
     html! {
-        section class="mx-auto max-w-4xl" {
+        section {
             header class="max-w-2xl" {
                 p class="text-sm font-medium text-muted-foreground" { "Selected work" }
                 h1 class="mt-2 page-title" { "Things built to be used." }

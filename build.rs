@@ -15,7 +15,7 @@ const ASSETS: &[(&str, &str)] = &[
     ("FAVICON_MANIFEST", "src/static/favicon/site.webmanifest"),
     ("IRIDIUM_LOGO", "src/static/iridium.png"),
     ("ANIME_JS", "src/static/js/anime.min.js"),
-    ("MU_JS", "src/static/js/mu.min.js"),
+    ("HTMX_JS", "src/static/js/htmx-4.0.1.min.js"),
     ("SITE_CSS", "src/static/css/site.css"),
     ("SITE_JS", "src/static/js/site.js"),
 ];

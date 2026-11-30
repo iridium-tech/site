@@ -1,5 +1,8 @@
-let activeAnimations = []
+let activeContent
+const activeAnimations = []
+const performanceObservers = []
 const themeMediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
+const themeToggle = document.querySelector("[data-theme-toggle]")
 
 function currentTheme() {
   return localStorage.getItem("theme") || "system"
@@ -10,51 +13,37 @@ function applyTheme(theme) {
     theme === "dark" || (theme === "system" && themeMediaQuery.matches)
   document.documentElement.classList.toggle("dark", dark)
   document.documentElement.style.colorScheme = dark ? "dark" : "light"
-
-  const toggle = document.querySelector("[data-theme-toggle]")
-  if (!toggle) return
+  document.documentElement.dataset.theme = theme
 
   const label = `${theme[0].toUpperCase()}${theme.slice(1)} theme. Switch theme.`
-  toggle.setAttribute("aria-label", label)
-  toggle.setAttribute("title", label)
-  toggle.querySelector("[data-theme-label]").textContent =
-    theme[0].toUpperCase() + theme.slice(1)
+  themeToggle.setAttribute("aria-label", label)
+  themeToggle.setAttribute("title", label)
 }
 
-function initThemeToggle() {
-  const toggle = document.querySelector("[data-theme-toggle]")
-  if (!toggle || toggle.dataset.initialized) return
-
-  toggle.dataset.initialized = "true"
-  applyTheme(currentTheme())
-  toggle.addEventListener("click", () => {
-    const next = { system: "light", light: "dark", dark: "system" }[
-      currentTheme()
-    ]
-    if (next === "system") localStorage.removeItem("theme")
-    else localStorage.setItem("theme", next)
-    applyTheme(next)
-  })
-}
-
-function updateHomeLink(url = window.location.href) {
-  const homeLink = document.querySelector("[data-home-link]")
-  if (!homeLink) return
-
-  const isHome = new URL(url, window.location.origin).pathname === "/"
-  homeLink.classList.toggle("opacity-0", isHome)
-  homeLink.classList.toggle("pointer-events-none", isHome)
-}
+applyTheme(currentTheme())
+themeToggle.addEventListener("click", () => {
+  const next = { system: "light", light: "dark", dark: "system" }[
+    currentTheme()
+  ]
+  if (next === "system") localStorage.removeItem("theme")
+  else localStorage.setItem("theme", next)
+  applyTheme(next)
+})
 
 themeMediaQuery.addEventListener("change", () => {
   if (currentTheme() === "system") applyTheme("system")
 })
 
+function observePerformance(type, callback) {
+  const observer = new PerformanceObserver(callback)
+  observer.observe({ type, buffered: true })
+  performanceObservers.push(observer)
+}
+
 function initPerformanceMetrics() {
   const panel = document.querySelector("[data-performance-metrics]")
-  if (!panel || panel.dataset.initialized) return
+  if (!panel) return
 
-  panel.dataset.initialized = "true"
   const values = Object.fromEntries(
     [...panel.querySelectorAll("[data-metric]")].map((metric) => [
       metric.dataset.metric,
@@ -91,20 +80,17 @@ function initPerformanceMetrics() {
     setMetric("FP", null)
     setMetric("FCP", null)
   } else {
-    new PerformanceObserver((list) => updatePaint(list.getEntries())).observe({
-      type: "paint",
-      buffered: true,
-    })
+    observePerformance("paint", (list) => updatePaint(list.getEntries()))
   }
 
   if (!supported.includes("largest-contentful-paint")) {
     setMetric("LCP", null)
   } else {
-    new PerformanceObserver((list) => {
+    observePerformance("largest-contentful-paint", (list) => {
       const entries = list.getEntries()
       const latest = entries[entries.length - 1]
       if (latest) setMetric("LCP", Math.round(latest.startTime))
-    }).observe({ type: "largest-contentful-paint", buffered: true })
+    })
   }
 
   if (!supported.includes("layout-shift")) {
@@ -112,12 +98,12 @@ function initPerformanceMetrics() {
   } else {
     let cls = 0
     setMetric("CLS", cls, "")
-    new PerformanceObserver((list) => {
+    observePerformance("layout-shift", (list) => {
       for (const entry of list.getEntries()) {
         if (!entry.hadRecentInput) cls += entry.value
       }
       setMetric("CLS", cls.toFixed(3), "")
-    }).observe({ type: "layout-shift", buffered: true })
+    })
   }
 }
 
@@ -127,17 +113,8 @@ function initSpaAnimation() {
   const traceTwo = spa?.querySelector("[data-spa-trace-two]")
   const motionPath = spa?.querySelector("#spa-motion-path")
   const car = spa?.querySelector("[data-spa-car]")
-  if (
-    !spa ||
-    !traceOne ||
-    !traceTwo ||
-    !motionPath ||
-    !car ||
-    spa.dataset.initialized
-  )
-    return
+  if (!traceOne || !traceTwo || !motionPath || !car) return
 
-  spa.dataset.initialized = "true"
   const trail = 0.1
   const totalLife = 4000
   const phase = totalLife / (1 + trail)
@@ -208,45 +185,19 @@ function initSpaAnimation() {
   )
 }
 
-function initLogoAnimation() {
-  const logo = document.querySelector("[data-logo]")
-  if (!logo || logo.dataset.initialized) return
-
-  logo.dataset.initialized = "true"
-  let rotations = 0
-  logo.addEventListener("click", () => {
-    rotations += 1
-    activeAnimations.push(
-      window.anime.animate(logo, {
-        rotate: rotations * 360,
-        duration: 1500,
-        ease: "out(4)",
-      }),
-    )
-  })
-}
-
 function initializePage() {
-  updateHomeLink()
-  initThemeToggle()
+  // History restores replace the content in place, keeping the same <main>.
+  const content = document.querySelector("main").firstElementChild
+  if (content === activeContent) return
+
+  for (const animation of activeAnimations.splice(0)) animation.cancel()
+  for (const observer of performanceObservers.splice(0)) observer.disconnect()
+  activeContent = content
+
   initSpaAnimation()
-  initLogoAnimation()
   initPerformanceMetrics()
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  window.mu.init({ target: "main", source: "main", transition: false })
-  initializePage()
-})
-
-document.addEventListener("mu:after-render", (event) => {
-  requestAnimationFrame(() => {
-    updateHomeLink(event.detail.finalUrl)
-    initializePage()
-  })
-})
-window.addEventListener("popstate", updateHomeLink)
-document.addEventListener("mu:before-render", () => {
-  for (const animation of activeAnimations) animation.cancel()
-  activeAnimations = []
-})
+// Deferred scripts can load after htmx has processed the initial document.
+initializePage()
+document.addEventListener("htmx:after:process", initializePage)

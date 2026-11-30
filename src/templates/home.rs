@@ -8,10 +8,10 @@ const SPA_PATH: &str = "m4.447 290.28c0.13184 1.3988 0.74128 2.2328 1.7024 3.099
 
 pub fn home() -> Markup {
     html! {
-        div class="mx-auto flex max-w-4xl flex-col gap-12" {
+        div class="flex flex-col gap-12" {
             header class="flex max-w-2xl flex-col gap-4" {
                 div class="flex items-center gap-3" {
-                    img class="size-24 rounded-lg" src=(assets::IRIDIUM_LOGO) alt="Iridium logo" width="78" height="78" data-logo;
+                    img class="size-24 rounded-lg" src=(assets::IRIDIUM_LOGO) alt="" width="78" height="78";
                     h1 class="site-title" { "Iridium" }
                 }
                 p class="text-xl text-muted-foreground" { "High-performance websites & tools built to win more business." }
