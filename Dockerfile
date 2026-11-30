@@ -9,9 +9,10 @@ RUN npm install --no-save @tailwindcss/cli@4.3.3 tailwindcss@4.3.3 \
     && npx tailwindcss \
     -i src/static/css/input.css \
     -o src/static/css/site.css \
-    --minify
+    --minify \
+    && node -e "const fs = require('node:fs'), zlib = require('node:zlib'); const css = 'src/static/css/site.css'; fs.writeFileSync(css + '.br', zlib.brotliCompressSync(fs.readFileSync(css), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }))"
 
-FROM rust:1.85-bookworm AS builder
+FROM rust:1.94-bookworm AS builder
 
 WORKDIR /app
 
@@ -19,6 +20,7 @@ COPY Cargo.toml Cargo.lock build.rs ./
 COPY content content
 COPY src src
 COPY --from=css /app/src/static/css/site.css src/static/css/site.css
+COPY --from=css /app/src/static/css/site.css.br src/static/css/site.css.br
 
 RUN cargo build --release --locked
 

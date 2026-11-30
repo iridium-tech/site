@@ -2,17 +2,16 @@ mod articles;
 mod assets;
 mod routes;
 mod templates;
-use axum::{Router, http::StatusCode, routing::get};
+use axum::{
+    Router,
+    http::{HeaderValue, StatusCode, header},
+    routing::get,
+};
 use std::{net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
-use tower_http::{services::ServeDir, trace::TraceLayer};
-
-#[cfg(feature = "dev")]
-use axum::http::{HeaderValue, header::CACHE_CONTROL};
-#[cfg(feature = "dev")]
 use tower::ServiceBuilder;
-#[cfg(feature = "dev")]
-use tower_http::set_header::SetResponseHeaderLayer;
+use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer, trace::TraceLayer};
+
 #[cfg(feature = "dev")]
 use tower_livereload::LiveReloadLayer;
 
@@ -34,10 +33,17 @@ async fn main() {
     #[cfg(feature = "dev")]
     let static_files = ServiceBuilder::new()
         .layer(SetResponseHeaderLayer::overriding(
-            CACHE_CONTROL,
+            header::CACHE_CONTROL,
             HeaderValue::from_static("no-store"),
         ))
         .service(static_files);
+    #[cfg(not(feature = "dev"))]
+    let static_files = ServiceBuilder::new()
+        .layer(SetResponseHeaderLayer::appending(
+            header::VARY,
+            HeaderValue::from_static("accept-encoding"),
+        ))
+        .service(static_files.precompressed_br());
 
     let app = Router::new()
         .route("/", get(routes::home))
@@ -62,5 +68,34 @@ async fn main() {
         .await
         .expect("local port 3000 must be available");
     tracing::info!(%address, "listening");
-    axum::serve(listener, app).await.expect("server failed");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .expect("server failed");
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c()
+            .await
+            .expect("failed to install Ctrl+C handler");
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("failed to install SIGTERM handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+
+    tracing::info!("shutdown signal received");
 }
